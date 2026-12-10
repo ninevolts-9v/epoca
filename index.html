@@ -99,6 +99,7 @@ h1{flex:1;margin:0;font:800 26px/1.1 'Big Shoulders Display',Impact,sans-serif;w
 .box{display:block;height:36px;border-radius:7px;position:relative;overflow:hidden;background:var(--a);color:var(--t);padding-top:5px;text-align:center;font:800 16px/1 'Big Shoulders Display',Impact,sans-serif;box-shadow:inset 0 0 0 1px #ffffff14}
 .box::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--b)}
 .film[aria-pressed=true] .box{box-shadow:0 0 0 2px var(--ink)}
+.mng{flex:0 0 44px;height:36px;margin-top:0;border-radius:7px;border:1px dashed #a9a19188;background:none;color:var(--ink);cursor:pointer;display:grid;place-items:center;scroll-snap-align:end}
 </style>
 <section class="rolls" aria-label="Pellicole">
   <button class="nav" id="prev" aria-label="Pellicola precedente">‹</button>
@@ -142,6 +143,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--film);backg
 .tip{margin:0;text-align:center;color:var(--mute);font-size:13px;min-height:1.3em}
 .toast{position:fixed;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 118px);transform:translateX(-50%);background:var(--ink);color:#141311;padding:10px 16px;border-radius:10px;font-size:15px;width:max-content;max-width:90vw;opacity:0;transition:opacity .25s;pointer-events:none}
 .toast.on{opacity:1}
+.toast{z-index:40}
 </style>
 <nav class="deck" aria-label="Comandi">
   <label class="btn" for="pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Galleria</label>
@@ -168,6 +170,30 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--film);backg
     <img id="sheetImg" alt="Foto sviluppata da salvare">
     <p>Tieni premuto sulla foto e scegli <b>Salva in Foto</b>. Se non compare, usa <b>Altre opzioni</b>.</p>
     <div class="sbt"><button class="btn" id="more">Altre opzioni</button><button class="btn pri" id="done">Fatto</button></div>
+  </div>
+</div>
+<style>
+.rs{width:min(520px,100%);max-height:calc(100dvh - 40px);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px}
+.rs h2{margin:0;font:800 30px/1.05 'Big Shoulders Display',Impact,sans-serif}
+.rs>p{margin:0;color:var(--mute);font-size:15px}
+.rl{list-style:none;margin:0;padding:0;overflow-y:auto;border-top:1px solid var(--line);-webkit-overflow-scrolling:touch}
+.rl li{display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line)}
+.rl label{cursor:pointer}
+.rl b{display:block;font-weight:600;font-size:16px}
+.rl small{color:var(--mute);font-size:13px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sw{appearance:none;-webkit-appearance:none;width:50px;height:30px;margin:0;border-radius:99px;background:var(--line);position:relative;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--ink);transition:transform .2s}
+.sw:checked{background:var(--film)}
+.sw:checked::after{transform:translateX(20px)}
+.rs .sbt{justify-content:flex-end}
+#rsheet{background:#0f0e0c}
+</style>
+<div class="sheet" id="rsheet" role="dialog" aria-modal="true" aria-labelledby="rsT" hidden>
+  <div class="rs">
+    <h2 id="rsT">I tuoi rullini</h2>
+    <p id="rsN">Scegli quali mostrare sotto il mirino.</p>
+    <ul class="rl" id="rlist"></ul>
+    <div class="sbt"><button class="btn" id="rall">Mostra tutti</button><button class="btn pri" id="rdone">Fatto</button></div>
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -228,6 +254,10 @@ const stampv=$('stampv'),lensEl=$('lens'),view=$('view'),out=$('out'),empty=$('e
 let st={film:'koda',crop:true,mix:100};
 try{Object.assign(st,JSON.parse(localStorage.getItem('epoca')||'{}'))}catch(e){}
 if(!FILMS.some(f=>f.id===st.film))st.film='koda';
+if(!Array.isArray(st.hidden))st.hidden=[];
+const shown=()=>FILMS.filter(f=>!st.hidden.includes(f.id));
+if(!shown().length)st.hidden=[];
+if(st.hidden.includes(st.film))st.film=shown()[0].id;
 const keep=()=>{try{localStorage.setItem('epoca',JSON.stringify(st))}catch(e){}};
 const film=()=>FILMS.find(f=>f.id===st.film);
 let mode='idle',stream=null,facing='environment',canFlip=false,src=null,outURL=null,outBlob=null,DL=null,job=0;
@@ -607,8 +637,33 @@ function setMode(m){
  renderLens();renderFocus();renderFlash();if(m!=='live'&&torchOn)setTorch(false);if(m==='live'&&st.flash===2&&torchOK&&!torchOn)setTorch(true);syncStamp();
 }
 function renderStrip(){
- strip.innerHTML=FILMS.map(f=>`<button class="film" data-id="${f.id}" aria-pressed="${f.id===st.film}" aria-label="${f.name}" title="${f.name}"><span class="box" style="--a:${f.a};--b:${f.b};--t:${f.t}">${f.year}</span></button>`).join('');
+ strip.innerHTML=shown().map(f=>`<button class="film" data-id="${f.id}" aria-pressed="${f.id===st.film}" aria-label="${f.name}" title="${f.name}"><span class="box" style="--a:${f.a};--b:${f.b};--t:${f.t}">${f.year}</span></button>`).join('')
+  +`<button class="mng" aria-label="Scegli i rullini da mostrare" title="Scegli i rullini"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`;
 }
+/* ---------- Choose which films appear under the viewfinder ---------- */
+const rsheet=$('rsheet'),rlist=$('rlist');
+function renderRolls(){
+ rlist.innerHTML=FILMS.map(f=>`<li><span class="box" style="--a:${f.a};--b:${f.b};--t:${f.t}">${f.year}</span><label for="rs-${f.id}"><b>${f.name}</b><small>${f.note}</small></label><input type="checkbox" class="sw" role="switch" id="rs-${f.id}" data-id="${f.id}" aria-label="Mostra ${f.name}"${st.hidden.includes(f.id)?'':' checked'}></li>`).join('');
+ countRolls();
+}
+function countRolls(){$('rsN').textContent=`Scegli quali mostrare sotto il mirino: ne vedi ${shown().length} su ${FILMS.length}.`}
+function openRolls(){renderRolls();rsheet.hidden=false;$('rdone').focus()}
+function closeRolls(){
+ rsheet.hidden=true;renderStrip();syncUI();
+ const b=strip.querySelector('.film[aria-pressed="true"]');if(b)b.scrollIntoView({inline:'nearest',block:'nearest'});
+}
+rlist.addEventListener('change',e=>{
+ const c=e.target.closest('.sw');if(!c)return;const id=c.dataset.id;
+ if(!c.checked){if(shown().length<=1){c.checked=true;toast('Lascia almeno un rullino');return}st.hidden=[...st.hidden,id]}
+ else st.hidden=st.hidden.filter(x=>x!==id);
+ keep();countRolls();
+ if(st.hidden.includes(st.film))pickFilm(shown()[0].id,false);
+ renderStrip();syncUI();
+});
+$('rall').onclick=()=>{st.hidden=[];keep();renderRolls();renderStrip();syncUI()};
+$('rdone').onclick=closeRolls;
+rsheet.addEventListener('click',e=>{if(e.target===rsheet)closeRolls()});
+
 function syncUI(){
  const F=film();$('name').textContent=F.name;$('note').textContent=F.note;
  document.documentElement.style.setProperty('--film',F.acc);
@@ -623,7 +678,7 @@ function pickFilm(id,scroll){
  if(needM())loadSeg();
  if(mode==='result'){if(needM())duoDevelop();else develop(true)}
 }
-function step(d){const i=FILMS.findIndex(f=>f.id===st.film);pickFilm(FILMS[(i+d+FILMS.length)%FILMS.length].id,true)}
+function step(d){const L=shown(),i=L.findIndex(f=>f.id===st.film);pickFilm(L[(i+d+L.length)%L.length].id,true)}
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const fileName=()=>`epoca-${film().id}-${stamp()}.jpg`;
@@ -652,15 +707,15 @@ async function save(){
 $('done').onclick=closeSheet;
 $('more').onclick=async()=>{if(await dlSave())return;if(!(await shareFile()))download()};
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!sheet.hidden)closeSheet()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!sheet.hidden)closeSheet();else if(!rsheet.hidden)closeRolls()});
 
-strip.addEventListener('click',e=>{const b=e.target.closest('.film');if(b)pickFilm(b.dataset.id,true)});
+strip.addEventListener('click',e=>{if(e.target.closest('.mng')){openRolls();return}const b=e.target.closest('.film');if(b)pickFilm(b.dataset.id,true)});
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-document.addEventListener('keydown',e=>{if(e.target===mix||e.target===fr)return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+document.addEventListener('keydown',e=>{if(e.target===mix||e.target===fr||!rsheet.hidden)return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
 /* Shutter keys: Bluetooth remotes and keyboards (Enter/space), and volume keys where a browser passes them on */
 const SHOT_KEYS=['AudioVolumeUp','AudioVolumeDown','VolumeUp','VolumeDown','Camera',' ','Enter'];
 document.addEventListener('keydown',e=>{
- if(!sheet.hidden||e.repeat)return;
+ if(!sheet.hidden||!rsheet.hidden||e.repeat)return;
  const tg=e.target&&e.target.tagName;
  if((e.key===' '||e.key==='Enter')&&/^(BUTTON|INPUT|LABEL|A|SELECT|TEXTAREA)$/.test(tg))return;
  if(SHOT_KEYS.includes(e.key)){e.preventDefault();$('shutter').click()}
