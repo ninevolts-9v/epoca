@@ -1,6 +1,6 @@
 # Epoca — rullini d'epoca
 
-Web app che scatta e sviluppa le foto in dieci rullini d'epoca: Leica 1936, Album di famiglia 1938, Kodachrome 1941, Cronaca nera 1945, Stampa sbiadita 1948, Ferraniacolor 1952, Bicromia 1960, Compatta 1985, ColorPlus 200, Digicam 2004.
+Web app che scatta e sviluppa le foto in dodici rullini d'epoca: Leica 1936, Album di famiglia 1938, Kodachrome 1941, Cronaca nera 1945, Stampa sbiadita 1948, Ferraniacolor 1952, Bicromia 1960, Quadricromia 1974, Quotidiano 1975, Compatta 1985, ColorPlus 200, Digicam 2004.
 Il rullino Bicromia riconosce le persone con MediaPipe Selfie Segmentation, scaricato al primo uso da cdn.jsdelivr.net (circa 6 MB) e poi eseguito sul telefono.
 Le foto vengono elaborate sul telefono e non vengono caricate da nessuna parte.
 

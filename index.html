@@ -49,9 +49,10 @@ h1{flex:1;margin:0;font:800 26px/1.1 'Big Shoulders Display',Impact,sans-serif;w
 .frame{container-type:size;display:grid;place-items:center;background:#0b0a09;position:relative;overflow:hidden;margin-inline:calc(-1 * max(16px,env(safe-area-inset-left))) calc(-1 * max(16px,env(safe-area-inset-right)))}
 @media (min-width:600px){.frame{margin-inline:0;border-radius:14px}}
 .shot{position:relative;aspect-ratio:var(--r,1.5);width:min(100cqw,calc(100cqh * var(--r,1.5)));background:#000}
-.cap{position:absolute;left:12px;top:12px;margin:0;padding:7px 11px;border-radius:10px;background:#000b;font-size:14px;line-height:1.35;width:max-content;max-width:min(34ch,calc(100% - 92px));pointer-events:none;transition:opacity .5s;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.cap{position:absolute;left:12px;top:12px;margin:0;padding:7px 11px;border-radius:10px;background:#000b;font-size:14px;line-height:1.35;width:max-content;max-width:min(34ch,calc(100% - 160px));pointer-events:none;transition:opacity .5s;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .cap.off{opacity:0}
-.af{position:absolute;right:12px;top:12px;min-width:52px;height:36px;border-radius:99px;border:0;background:#000b;color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;cursor:pointer}
+.tools{position:absolute;right:12px;top:12px;display:flex;gap:8px}
+.af{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 12px;min-width:52px;height:36px;border-radius:99px;border:0;background:#000b;color:var(--ink);font:700 14px/1 Barlow,system-ui,sans-serif;cursor:pointer}
 .af[aria-pressed=true]{background:var(--film);color:#141311}
 .frow{position:absolute;left:12px;right:12px;bottom:66px;display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:8px;padding:0 14px;border-radius:99px;background:#000b;font-size:12px;color:var(--mute)}
 .frow input[type=range]{height:36px}
@@ -84,7 +85,7 @@ h1{flex:1;margin:0;font:800 26px/1.1 'Big Shoulders Display',Impact,sans-serif;w
   </div>
   <div class="lens" id="lens" role="group" aria-label="Ottiche" hidden></div>
   <p class="cap" id="cap"><span id="note">Diapositiva a colori: rossi pieni, cieli cobalto, ombre dense e grana finissima.</span></p>
-  <button class="af" id="af" aria-pressed="false" hidden>AF</button>
+  <div class="tools"><button class="af" id="fl" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Off</span></button><button class="af" id="af" aria-pressed="false" hidden>AF</button></div>
   <div class="frow" id="frow" hidden><span>Vicino</span><input type="range" id="fr" min="0" max="1" step=".01" value=".5" aria-label="Distanza di messa a fuoco"><span>Lontano</span><output id="fv" for="fr">∞</output></div>
   <video id="video" class="vh" playsinline muted autoplay></video>
 </main>
@@ -170,6 +171,7 @@ input[type=range]{width:100%;height:36px;margin:0;accent-color:var(--film);backg
   </div>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<div id="sflash" hidden style="position:fixed;inset:0;z-index:30;background:#fffaf0"></div>
 
 <script>
 {
@@ -198,6 +200,12 @@ const FILMS=[
  {id:'bicromia',name:'Bicromia 1960',year:'1960',fn:'Bicromia',a:'#c6dd3a',b:'#e5483b',t:'#1b1a18',acc:'#c6dd3a',ratio:4/5,rl:'4:5',duo:1,
   note:'Stampa a due colori da manifesto o figurina: foto in bianco e nero con colori pieni in moltiplica, uno sul soggetto e uno sullo sfondo.',
   mono:1,mixer:[.3,.59,.11],half:.4,con:.6,bp:.06,wp:.92,grain:.03,gs:1.3,soft:.15},
+ {id:'quadri',name:'Quadricromia 1974',year:'1974',fn:'Quadricromia',a:'#00aeef',b:'#ec008c',t:'#10202a',acc:'#ec008c',ratio:3/2,rl:'3:2',print:2,lpi:140,reg:1,paper:[.94,.92,.875],
+  note:'Foto da rivista anni Settanta in quadricromia: retino CMYK visibile, colori un po’ spenti sulla carta e un lieve fuori registro.',
+  temp:.2,tint:.05,sat:.9,hs:[0,.05,-.1,-.05,-.05,0],con:.35,bp:.03,wp:.96,fade:.02,soft:.25,grain:.015,gs:1.2},
+ {id:'quotidiano',name:'Quotidiano 1975',year:'1975',fn:'Quotidiano',a:'#e8e2d2',b:'#1e1d1b',t:'#1e1d1b',acc:'#e8e2d2',ratio:3/2,rl:'3:2',print:1,lpi:120,paper:[.91,.886,.824],ink:[.118,.114,.106],
+  note:'Foto stampata su carta da quotidiano: retino grosso a 45°, neri d’inchiostro mai pieni, carta grigiastra.',
+  mono:1,mixer:[.3,.59,.11],con:.5,bp:.05,wp:.95,soft:.3,grain:.02,gs:1.2},
  {id:'compatta',name:'Compatta 1985',year:'1985',fn:'Compatta anni ’80',a:'#e8572a',b:'#f4d35e',t:'#2a0f05',acc:'#f08a4b',ratio:3/2,rl:'3:2',stamp:1,
   note:'Stampa da minilab di una compatta a pellicola: colori caldi e pastosi, neri slavati, data arancione impressa.',
   ev:.1,temp:.7,tint:.35,sat:1.08,hs:[.2,.15,-.05,-.2,-.25,0],hh:[0,-.01,-.02,0,0,0],hl:[0,.05,0,0,0,0],
@@ -231,11 +239,16 @@ precision mediump float;
 #endif
 varying vec2 v;uniform sampler2D T;uniform vec2 uS,uO,uR;
 uniform float uCN,uFlip,uSeed,uMix,uMono,uEV,uTemp,uTint,uSat,uCon,uBP,uWP,uGam,uFade,uVig,uV0,uV1,uHot,uGrain,uGSize,uSoft,uGlow,uGTh;
-uniform vec3 uMixer,uTS,uTH,uGC,uFg,uBg;uniform sampler2D M;uniform float uDuo,uHalf;uniform float uHS[6],uHH[6],uHL[6];
+uniform vec3 uMixer,uTS,uTH,uGC,uFg,uBg;uniform sampler2D M;uniform float uDuo,uHalf,uPrint,uLpi,uReg;uniform vec3 uPaper,uInk;uniform float uHS[6],uHH[6],uHL[6];
 vec3 tx(vec2 p){p=clamp(p,0.,1.);p.x=mix(p.x,1.-p.x,uFlip);return texture2D(T,uO+p*uS).rgb;}
 float msk(vec2 p){p=clamp(p,0.,1.);p.x=mix(p.x,1.-p.x,uFlip);return texture2D(M,uO+p*uS).r;}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h12(i),h12(i+vec2(1.,0.)),f.x),mix(h12(i+vec2(0.,1.)),h12(i+vec2(1.,1.)),f.x),f.y);}
+float scr(float v,float ang,float cell){
+ float s=sin(ang),co=cos(ang);vec2 q=mat2(co,s,-s,co)*gl_FragCoord.xy/cell;vec2 f=fract(q)-.5;float aa=.7/cell;v=clamp(v,0.,1.);
+ if(v<.5){float r=sqrt(v/3.1416);return 1.-smoothstep(r-aa,r+aa,length(f));}
+ float r=sqrt((1.-v)/3.1416);return smoothstep(r-aa,r+aa,length(.5-abs(f)));}
+vec4 cmyk(vec3 c){c=clamp(c,0.,1.);float k=1.-max(max(c.r,c.g),c.b);float d=max(1.-k,1e-4);return vec4((1.-c.r-k)/d,(1.-c.g-k)/d,(1.-c.b-k)/d,k);}
 vec3 hsv(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);return vec3(abs(q.z+(q.w-q.y)/(6.*d+1e-6)),d/(q.x+1e-6),q.x);}
 vec3 rgb(vec3 c){vec4 K=vec4(1.,2./3.,1./3.,3.);vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www);return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y);}
 void main(){
@@ -268,6 +281,22 @@ void main(){
   m=smoothstep(.3,.62,m+(vn(p*vec2(uR.x/uR.y,1.)*12.+7.3)-.5)*.3);
   c=vec3(L)*mix(uBg,uFg,m);l=L;
  }
+ if(uPrint>.5){
+  float cell=max(uR.y,1.)/uLpi,fib=(vn(gl_FragCoord.xy/(max(uR.y,1.)/320.))-.5)*.07;
+  if(uPrint<1.5){
+   float L=dot(c,vec3(.299,.587,.114));
+   c=mix(uPaper,uInk,scr(pow(1.-L,.8),.7854,cell));l=L;
+  }else{
+   vec4 P=cmyk(c),R0=cmyk(o);
+   float Cv=P.x+cmyk(tx(p+vec2(.0026,-.0012)*k*uReg)).x-R0.x;
+   float Mv=P.y+cmyk(tx(p+vec2(-.0018,.0024)*k*uReg)).y-R0.y;
+   float Yv=P.z+cmyk(tx(p+vec2(.003,.002)*k*uReg)).z-R0.z;
+   c=uPaper*mix(vec3(1.),vec3(0.,.68,.94),scr(Cv,.2618,cell))*mix(vec3(1.),vec3(.93,0.,.55),scr(Mv,1.309,cell))
+     *mix(vec3(1.),vec3(1.,.95,0.),scr(Yv,0.,cell))*mix(vec3(1.),vec3(.14,.13,.13),scr(P.w*.9,.7854,cell));
+   l=dot(c,vec3(.299,.587,.114));
+  }
+  c*=1.+fib;
+ }
  float ar=uR.x/uR.y;vec2 q=(p-.5)*vec2(ar,1.);float d=length(q)/length(vec2(ar,1.)*.5);
  c*=1.-uVig*smoothstep(uV0,uV1,d);
  c*=1.+uHot*(1.-smoothstep(0.,.7,d));
@@ -280,7 +309,7 @@ void main(){
 }`;
 const gl=view.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});
 let U={},texLive,texSrc,MAXS=2048;
-const SC=[['uMono','mono',0],['uEV','ev',0],['uTemp','temp',0],['uTint','tint',0],['uSat','sat',1],['uCon','con',0],['uBP','bp',0],['uWP','wp',1],['uGam','gam',1],['uFade','fade',0],['uVig','vig',0],['uV0','v0',.4],['uV1','v1',1],['uHot','hot',0],['uGrain','grain',0],['uGSize','gs',1.2],['uSoft','soft',0],['uGlow','glow',0],['uGTh','gth',.75],['uCN','cn',0],['uHalf','half',0]];
+const SC=[['uMono','mono',0],['uEV','ev',0],['uTemp','temp',0],['uTint','tint',0],['uSat','sat',1],['uCon','con',0],['uBP','bp',0],['uWP','wp',1],['uGam','gam',1],['uFade','fade',0],['uVig','vig',0],['uV0','v0',.4],['uV1','v1',1],['uHot','hot',0],['uGrain','grain',0],['uGSize','gs',1.2],['uSoft','soft',0],['uGlow','glow',0],['uGTh','gth',.75],['uCN','cn',0],['uHalf','half',0],['uPrint','print',0],['uLpi','lpi',120],['uReg','reg',0]];
 const Z6=new Float32Array(6),Z3=[0,0,0];
 function initGL(){
  if(!gl)return false;
@@ -290,7 +319,7 @@ function initGL(){
  gl.useProgram(pr);
  const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
- ['uS','uO','uR','uFlip','uSeed','uMix','uMixer','uTS','uTH','uHS[0]','uHH[0]','uHL[0]','uGC','uFg','uBg','uDuo','M','T',...SC.map(s=>s[0])].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ ['uS','uO','uR','uFlip','uSeed','uMix','uMixer','uTS','uTH','uHS[0]','uHH[0]','uHL[0]','uGC','uFg','uBg','uDuo','M','T','uPaper','uInk',...SC.map(s=>s[0])].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
  const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));return t};
  texLive=mk();texSrc=mk();maskTex=mk();gl.uniform1i(U.T,0);gl.uniform1i(U.M,1);ovalMask();
@@ -307,7 +336,7 @@ function draw(tex,g,W,H,flip,seed){
  f1('uFlip',flip);f1('uSeed',seed);f1('uMix',st.mix/100);
  SC.forEach(([n,key,def])=>f1(n,F[key]??def));
  gl.uniform3fv(U.uMixer,F.mixer||[.299,.587,.114]);gl.uniform3fv(U.uTS,F.ts||Z3);gl.uniform3fv(U.uTH,F.th||Z3);gl.uniform3fv(U.uGC,F.gc||[1,1,1]);
- f1('uDuo',F.duo?1:0);gl.uniform3fv(U.uFg,hex3(st.duo.fg));gl.uniform3fv(U.uBg,hex3(st.duo.bg));
+ f1('uDuo',F.duo?1:0);gl.uniform3fv(U.uPaper,F.paper||[1,1,1]);gl.uniform3fv(U.uInk,F.ink||[0,0,0]);gl.uniform3fv(U.uFg,hex3(st.duo.fg));gl.uniform3fv(U.uBg,hex3(st.duo.bg));
  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,maskTex);gl.activeTexture(gl.TEXTURE0);
  gl.uniform1fv(U['uHS[0]'],F.hs||Z6);gl.uniform1fv(U['uHH[0]'],F.hh||Z6);gl.uniform1fv(U['uHL[0]'],F.hl||Z6);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
@@ -441,7 +470,7 @@ async function startLive(dev){
   video.srcObject=stream;await video.play().catch(()=>{});
   const tr=stream.getVideoTracks()[0],se=tr&&tr.getSettings?tr.getSettings():{};
   curDev=se.deviceId||dev||'';curZoom=se.zoom||1;
-  await scanLenses();scanFocus();
+  await scanLenses();scanFocus();scanTorch();
   setMode('live');requestAnimationFrame(loop);if(!dev)showCap();
   if(!dev&&facing==='environment'&&st.lens){const m=lenses.find(l=>l.id===st.lens.id)||lenses.find(l=>l.label===st.lens.label);if(m&&m.id!==curDev)return startLive(m.id)}
   return true;
@@ -518,6 +547,40 @@ fr.addEventListener('input',()=>{
  fT=setTimeout(async()=>{fT=0;const tr=stream&&stream.getVideoTracks()[0];try{await tr.applyConstraints({advanced:[{focusMode:'manual',focusDistance:+fr.value}]})}catch(e){}},60);
 });
 
+/* ---------- Flash: torch on the back camera, white screen on the front one ---------- */
+const flB=$('fl'),sfl=$('sflash');let torchOK=false,torchOn=false,shooting=false;
+if(st.flash==null)st.flash=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function scanTorch(){const tr=stream&&stream.getVideoTracks()[0],c=tr&&tr.getCapabilities?tr.getCapabilities():{};torchOK=facing!=='user'&&!!c.torch;torchOn=false;if(st.flash===2)setTorch(true);renderFlash()}
+async function setTorch(on){
+ const tr=stream&&stream.getVideoTracks()[0];if(!tr||!torchOK){torchOn=false;return}
+ try{await tr.applyConstraints({advanced:[{torch:on}]});torchOn=on}catch(e){}
+}
+const FL_LBL=['Off','Flash','Torcia'];
+function renderFlash(){
+ const front=facing==='user',show=mode==='live'&&(front||torchOK);
+ if(front&&st.flash===2)st.flash=1;
+ flB.hidden=!show;flB.setAttribute('aria-pressed',st.flash>0);
+ flB.querySelector('span').textContent=FL_LBL[st.flash];
+ flB.setAttribute('aria-label','Flash: '+['spento','allo scatto','torcia sempre accesa'][st.flash]);
+}
+flB.onclick=()=>{
+ const n=facing==='user'?2:3;st.flash=(st.flash+1)%n;keep();
+ if(torchOK)setTorch(st.flash===2);
+ renderFlash();
+};
+async function shoot(){
+ if(shooting)return;shooting=true;
+ const fm=st.flash,front=facing==='user';
+ try{
+  if(fm===1){if(front){sfl.hidden=false;await sleep(380)}else if(torchOK){await setTorch(true);await sleep(450)}}
+  const c=grab();
+  if(fm===1){if(front)sfl.hidden=true;else if(torchOK)setTorch(false)}
+  const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on');
+  setSource(c);
+ }finally{shooting=false;sfl.hidden=true}
+}
+
 /* ---------- UI ---------- */
 const TIPS={idle:'Il pulsante centrale apre la fotocamera del telefono: lì scegli anche l’ottica.',live:'Inquadra e scatta: lo stile è già nel mirino.',result:'Cambia pellicola per risviluppare la stessa foto. Puoi anche tenere premuta la foto per salvarla.'};
 function setMode(m){
@@ -526,7 +589,7 @@ function setMode(m){
  const flip=m==='live'&&canFlip;
  actT.textContent=flip?'Gira':'Salva';act.querySelector('.i-flip').toggleAttribute('hidden',!flip);act.querySelector('.i-save').toggleAttribute('hidden',flip);act.disabled=!(m==='result'||flip);
  act.setAttribute('aria-label',flip?'Cambia fotocamera':'Salva la foto');
- renderLens();renderFocus();syncStamp();
+ renderLens();renderFocus();renderFlash();if(m!=='live'&&torchOn)setTorch(false);if(m==='live'&&st.flash===2&&torchOK&&!torchOn)setTorch(true);syncStamp();
 }
 function renderStrip(){
  strip.innerHTML=FILMS.map(f=>`<button class="film" data-id="${f.id}" aria-pressed="${f.id===st.film}" aria-label="${f.name}" title="${f.name}"><span class="box" style="--a:${f.a};--b:${f.b};--t:${f.t}">${f.year}</span></button>`).join('');
@@ -597,7 +660,7 @@ $('pick').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.val
 $('cam').addEventListener('change',e=>{loadFile(e.target.files[0]);e.target.value=''});
 $('shutter').onclick=()=>{
  if(!gl){toast('Questo browser non supporta WebGL');return}
- if(mode==='live'){const fl=$('flash');fl.classList.remove('on');void fl.offsetWidth;fl.classList.add('on');setSource(grab());return}
+ if(mode==='live'){shoot();return}
  if(mode==='result'&&stream){setMode('live');requestAnimationFrame(loop);return}
  $('cam').click();
 };
