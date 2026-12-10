@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<title>Epoca — fotocamera 1936–1948</title>
+<title>Epoca — rullini d’epoca</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -42,7 +42,7 @@ h1{grid-column:1/-1;margin:4px 0 0;font:800 clamp(34px,9vw,46px)/1.02 'Big Shoul
 .note{grid-column:1/-1;margin:0;color:var(--mute);font-size:15px;line-height:1.4;min-height:2.8em}
 </style>
 <header class="top">
-  <div class="brand">Epoca <b>·</b> fotocamera 1936–1948</div>
+  <div class="brand">Epoca <b>·</b> rullini dal 1936 al 2004</div>
   <h1 id="name">Kodachrome 1941</h1>
   <p class="note" id="note">Diapositiva a colori: rossi pieni, cieli cobalto, ombre dense e grana finissima.</p>
 </header>
@@ -51,6 +51,7 @@ h1{grid-column:1/-1;margin:4px 0 0;font:800 clamp(34px,9vw,46px)/1.02 'Big Shoul
 .frame{container-type:size;display:grid;place-items:center;background:#0b0a09;border-radius:14px;position:relative;overflow:hidden}
 .shot{position:relative;aspect-ratio:var(--r,1.5);width:min(calc(100cqw - 24px),calc((100cqh - 24px) * var(--r,1.5)));background:#000;box-shadow:0 0 0 1px #2c2823,0 18px 40px #0009}
 .shot canvas,.shot img{position:absolute;inset:0;width:100%;height:100%;display:block}
+.shot #stampv{pointer-events:none}
 .shot img{object-fit:cover;-webkit-touch-callout:default}
 [hidden]{display:none!important}
 .empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:8px;padding:34px 18px;background:radial-gradient(circle at 50% 42%,#2b2621,#0d0c0b 72%)}
@@ -70,6 +71,7 @@ h1{grid-column:1/-1;margin:4px 0 0;font:800 clamp(34px,9vw,46px)/1.02 'Big Shoul
   <div class="shot" id="shot">
     <canvas id="view"></canvas>
     <img id="out" alt="Foto sviluppata" hidden>
+    <canvas id="stampv" hidden></canvas>
     <div class="empty" id="empty"><strong>Carica il rullino</strong><span id="emptyMsg">Scatta con il pulsante centrale o scegli una foto dalla galleria.</span></div>
     <div class="flash" id="flash"></div>
     <div class="dev" id="dev" hidden>Sviluppo…</div>
@@ -166,10 +168,26 @@ const FILMS=[
  {id:'stampa',name:'Stampa sbiadita 1948',year:'1948',fn:'Stampa sbiadita',a:'#e09a7c',b:'#6fa3a0',t:'#3a1d14',acc:'#e09a7c',ratio:1,rl:'1:1',
   note:'Prima stampa a colori invecchiata: neri slavati, dominante calda e magenta, contrasto basso.',
   ev:.1,temp:1.2,tint:.6,sat:.72,hs:[.05,0,-.1,-.35,-.35,0],hh:[0,.01,.02,0,0,0],hl:[0,.05,0,.1,.1,0],
-  con:.15,bp:0,wp:.93,gam:.93,fade:.11,ts:[.035,-.01,.015],th:[.04,.03,-.05],vig:.35,v0:.35,v1:1.05,grain:.035,gs:1.3,soft:.45,glow:.12,gth:.7}
+  con:.15,bp:0,wp:.93,gam:.93,fade:.11,ts:[.035,-.01,.015],th:[.04,.03,-.05],vig:.35,v0:.35,v1:1.05,grain:.035,gs:1.3,soft:.45,glow:.12,gth:.7},
+ {id:'ferrania',name:'Ferraniacolor 1952',year:'1952',fn:'Ferraniacolor',a:'#2f6f6a',b:'#d8433a',t:'#f6ead0',acc:'#e0574b',ratio:1.37,rl:'1,37:1',
+  note:'Il colore del primo cinema italiano: rossi accesi, incarnati rosati, azzurri e verdi che virano al turchese. Formato cinema.',
+  ev:.08,temp:.1,tint:.45,sat:.85,hs:[.3,-.3,-.3,.25,-.2,.15],hh:[-.025,.03,.08,0,-.08,0],hl:[-.05,.08,-.05,.05,0,0],
+  con:.4,bp:.04,wp:.94,gam:1.02,fade:.05,ts:[-.04,.03,.04],th:[.05,.02,0],vig:.45,v0:.3,v1:1.05,grain:.07,gs:1.7,soft:.55,glow:.25,gth:.6,gc:[1,.55,.4]},
+ {id:'compatta',name:'Compatta 1985',year:'1985',fn:'Compatta anni ’80',a:'#e8572a',b:'#f4d35e',t:'#2a0f05',acc:'#f08a4b',ratio:3/2,rl:'3:2',stamp:1,
+  note:'Stampa da minilab di una compatta a pellicola: colori caldi e pastosi, neri slavati, data arancione impressa.',
+  ev:.1,temp:.7,tint:.35,sat:1.08,hs:[.2,.15,-.05,-.2,-.25,0],hh:[0,-.01,-.02,0,0,0],hl:[0,.05,0,0,0,0],
+  con:.3,bp:0,wp:.95,gam:.95,fade:.06,ts:[.04,-.015,.035],th:[.03,.02,-.03],vig:.3,v0:.35,v1:1.05,grain:.04,gs:1.3,soft:.35,glow:.12,gth:.72,gc:[1,.75,.55]},
+ {id:'colorplus',name:'ColorPlus 200',year:'200',fn:'ColorPlus 200',a:'#f5c400',b:'#2a5aa8',t:'#1a1405',acc:'#f5c400',ratio:3/2,rl:'3:2',
+  note:'Pellicola economica Kodak di oggi: toni caldi e dorati, colori morbidi, blu smorzati e grana ben visibile.',
+  temp:.35,tint:-.12,sat:.82,hs:[.05,.15,-.05,-.2,-.25,0],hh:[-.005,-.015,-.02,0,-.02,0],hl:[-.03,.05,-.03,0,-.04,0],
+  con:.3,bp:.02,wp:.96,fade:.04,ts:[-.005,.015,.02],th:[.03,.03,-.03],vig:.22,v0:.4,v1:1.05,grain:.07,gs:1.4,soft:.28,glow:.1,gth:.74,gc:[1,.8,.6]},
+ {id:'digicam',name:'Digicam 2004',year:'2004',fn:'Digicam',a:'#c9ccd2',b:'#3b6fd6',t:'#1a1c20',acc:'#7fa2ea',ratio:4/3,rl:'4:3',
+  note:'Compatta digitale dei primi Duemila, stile Flickr: colori saturi e freddi, luci bruciate, troppa nitidezza e rumore.',
+  ev:.05,temp:-.7,tint:-.05,sat:1.3,hs:[.1,0,.05,.15,.15,.05],hl:[0,0,0,0,-.05,0],
+  con:.55,bp:.05,wp:.86,ts:[-.01,0,.035],vig:.12,v0:.5,v1:1.1,cn:.08,soft:-.6,glow:.05,gth:.85,gc:[.85,.75,1]}
 ];
 const $=id=>document.getElementById(id);
-const lensEl=$('lens'),view=$('view'),out=$('out'),empty=$('empty'),shot=$('shot'),strip=$('strip'),mix=$('mix'),mixv=$('mixv'),cropB=$('crop'),act=$('act'),actT=$('actT'),tip=$('tip'),dev=$('dev'),video=$('video');
+const stampv=$('stampv'),lensEl=$('lens'),view=$('view'),out=$('out'),empty=$('empty'),shot=$('shot'),strip=$('strip'),mix=$('mix'),mixv=$('mixv'),cropB=$('crop'),act=$('act'),actT=$('actT'),tip=$('tip'),dev=$('dev'),video=$('video');
 let st={film:'koda',crop:true,mix:100};
 try{Object.assign(st,JSON.parse(localStorage.getItem('epoca')||'{}'))}catch(e){}
 if(!FILMS.some(f=>f.id===st.film))st.film='koda';
@@ -187,8 +205,8 @@ precision highp float;
 precision mediump float;
 #endif
 varying vec2 v;uniform sampler2D T;uniform vec2 uS,uO,uR;
-uniform float uFlip,uSeed,uMix,uMono,uEV,uTemp,uTint,uSat,uCon,uBP,uWP,uGam,uFade,uVig,uV0,uV1,uHot,uGrain,uGSize,uSoft,uGlow,uGTh;
-uniform vec3 uMixer,uTS,uTH;uniform float uHS[6],uHH[6],uHL[6];
+uniform float uCN,uFlip,uSeed,uMix,uMono,uEV,uTemp,uTint,uSat,uCon,uBP,uWP,uGam,uFade,uVig,uV0,uV1,uHot,uGrain,uGSize,uSoft,uGlow,uGTh;
+uniform vec3 uMixer,uTS,uTH,uGC;uniform float uHS[6],uHH[6],uHL[6];
 vec3 tx(vec2 p){p=clamp(p,0.,1.);p.x=mix(p.x,1.-p.x,uFlip);return texture2D(T,uO+p*uS).rgb;}
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h12(i),h12(i+vec2(1.,0.)),f.x),mix(h12(i+vec2(0.,1.)),h12(i+vec2(1.,1.)),f.x),f.y);}
@@ -202,7 +220,7 @@ void main(){
   g+=max(tx(p+d*.009)-uGTh,0.)+max(tx(p+d*.02)-uGTh,0.);}
  vec3 c=mix(o,b/8.,uSoft);
  g/=16.*(1.-uGTh+.001);
- c=pow(c,vec3(2.2))*exp2(uEV)+g*uGlow;
+ c=pow(c,vec3(2.2))*exp2(uEV)+g*uGlow*uGC;
  c=pow(max(c,0.),vec3(1./2.2));
  c*=vec3(1.+uTemp*.08+uTint*.03,1.-uTint*.06,1.-uTemp*.1+uTint*.03);
  if(uMono>.5){c=vec3(dot(c,uMixer));}
@@ -221,11 +239,13 @@ void main(){
  vec2 gp=gl_FragCoord.xy/(uGSize*max(uR.y,1.)/1000.);
  float n=vn(gp+uSeed*137.)*.8+h12(gl_FragCoord.xy+uSeed*311.)*.2-.5;
  c+=n*uGrain*(.35+2.6*l*(1.-l))*2.;
+ vec2 cp=gl_FragCoord.xy/(1.6*max(uR.y,1.)/1000.);
+ c+=(vec3(vn(cp+uSeed*53.),vn(cp+vec2(37.,11.)+uSeed*71.),vn(cp+vec2(5.,83.)+uSeed*97.))-.5)*uCN*(1.3-l)*2.;
  gl_FragColor=vec4(mix(o,clamp(c,0.,1.),uMix),1.);
 }`;
 const gl=view.getContext('webgl',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});
 let U={},texLive,texSrc,MAXS=2048;
-const SC=[['uMono','mono',0],['uEV','ev',0],['uTemp','temp',0],['uTint','tint',0],['uSat','sat',1],['uCon','con',0],['uBP','bp',0],['uWP','wp',1],['uGam','gam',1],['uFade','fade',0],['uVig','vig',0],['uV0','v0',.4],['uV1','v1',1],['uHot','hot',0],['uGrain','grain',0],['uGSize','gs',1.2],['uSoft','soft',0],['uGlow','glow',0],['uGTh','gth',.75]];
+const SC=[['uMono','mono',0],['uEV','ev',0],['uTemp','temp',0],['uTint','tint',0],['uSat','sat',1],['uCon','con',0],['uBP','bp',0],['uWP','wp',1],['uGam','gam',1],['uFade','fade',0],['uVig','vig',0],['uV0','v0',.4],['uV1','v1',1],['uHot','hot',0],['uGrain','grain',0],['uGSize','gs',1.2],['uSoft','soft',0],['uGlow','glow',0],['uGTh','gth',.75],['uCN','cn',0]];
 const Z6=new Float32Array(6),Z3=[0,0,0];
 function initGL(){
  if(!gl)return false;
@@ -235,7 +255,7 @@ function initGL(){
  gl.useProgram(pr);
  const bf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,bf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
- ['uS','uO','uR','uFlip','uSeed','uMix','uMixer','uTS','uTH','uHS[0]','uHH[0]','uHL[0]',...SC.map(s=>s[0])].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
+ ['uS','uO','uR','uFlip','uSeed','uMix','uMixer','uTS','uTH','uHS[0]','uHH[0]','uHL[0]','uGC',...SC.map(s=>s[0])].forEach(n=>U[n]=gl.getUniformLocation(pr,n));
  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
  const mk=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));return t};
  texLive=mk();texSrc=mk();
@@ -251,22 +271,42 @@ function draw(tex,g,W,H,flip,seed){
  gl.uniform2f(U.uS,g.us[0],g.us[1]);gl.uniform2f(U.uO,g.uo[0],g.uo[1]);gl.uniform2f(U.uR,W,H);
  f1('uFlip',flip);f1('uSeed',seed);f1('uMix',st.mix/100);
  SC.forEach(([n,key,def])=>f1(n,F[key]??def));
- gl.uniform3fv(U.uMixer,F.mixer||[.299,.587,.114]);gl.uniform3fv(U.uTS,F.ts||Z3);gl.uniform3fv(U.uTH,F.th||Z3);
+ gl.uniform3fv(U.uMixer,F.mixer||[.299,.587,.114]);gl.uniform3fv(U.uTS,F.ts||Z3);gl.uniform3fv(U.uTH,F.th||Z3);gl.uniform3fv(U.uGC,F.gc||[1,1,1]);
  gl.uniform1fv(U['uHS[0]'],F.hs||Z6);gl.uniform1fv(U['uHH[0]'],F.hh||Z6);gl.uniform1fv(U['uHL[0]'],F.hl||Z6);
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
 }
 function setRatio(r){shot.style.setProperty('--r',r.toFixed(4))}
 function previewSize(r){const dpr=Math.min(window.devicePixelRatio||1,2);let W=Math.max(1,shot.clientWidth*dpr),H=W/r;const m=1280/Math.max(W,H);if(m<1){W*=m;H*=m}return[Math.round(W),Math.round(H)]}
 
+/* ---------- Date imprint (7-segment, burned in like a film compact) ---------- */
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+function stampTxt(){const d=new Date(),p=n=>String(n).padStart(2,'0');return`'${p(d.getFullYear()%100)} ${p(d.getMonth()+1)} ${p(d.getDate())}`}
+function drawStamp(x,W,H){
+ const h=Math.max(10,Math.min(W,H)*.045),w=h*.52,t=h*.13,gap=h*.2,txt=stampTxt();
+ let tw=0;for(const ch of txt)tw+=ch===' '?w*.7:ch==="'"?t*2.2:w+gap;
+ x.save();x.translate(W-W*.05-tw,H-H*.06-h);x.transform(1,0,-.1,1,0,0);
+ x.globalCompositeOperation='lighter';x.fillStyle='rgba(255,128,36,.92)';x.shadowColor='rgba(255,70,10,.9)';x.shadowBlur=h*.45;
+ const R=(s,o)=>({a:[o+t*.6,0,w-t*1.2,t],b:[o+w-t,t*.6,t,h/2-t*.9],c:[o+w-t,h/2+t*.3,t,h/2-t*.9],d:[o+t*.6,h-t,w-t*1.2,t],e:[o,h/2+t*.3,t,h/2-t*.9],f:[o,t*.6,t,h/2-t*.9],g:[o+t*.6,h/2-t/2,w-t*1.2,t]})[s];
+ let o=0;
+ for(const ch of txt){if(ch===' '){o+=w*.7;continue}if(ch==="'"){x.fillRect(o,0,t,h*.3);o+=t*2.2;continue}for(const s of SEG[ch])x.fillRect(...R(s,o));o+=w+gap}
+ x.restore();
+}
+function syncStamp(){
+ const show=!!film().stamp&&mode!=='idle'&&out.hidden;stampv.hidden=!show;if(!show)return;
+ const dpr=Math.min(window.devicePixelRatio||1,2),W=Math.round(shot.clientWidth*dpr),H=Math.round(shot.clientHeight*dpr),k=W+'x'+H+stampTxt();
+ if(stampv._k===k)return;stampv._k=k;stampv.width=W;stampv.height=H;drawStamp(stampv.getContext('2d'),W,H);
+}
+
 /* ---------- Develop a still ---------- */
 function develop(final){
  if(!src)return;const g=geom(src.width,src.height);setRatio(g.r);
- if(!final){out.hidden=true;const[W,H]=previewSize(g.r);draw(texSrc,g,W,H,0,.37);return}
+ if(!final){out.hidden=true;const[W,H]=previewSize(g.r);draw(texSrc,g,W,H,0,.37);syncStamp();return}
  const cw=src.width*g.us[0],ch=src.height*g.us[1],k=Math.min(1,MAXS/Math.max(cw,ch));
- draw(texSrc,g,Math.round(cw*k),Math.round(ch*k),0,.37);
+ const W=Math.round(cw*k),H=Math.round(ch*k);draw(texSrc,g,W,H,0,.37);
+ let sc=view;if(film().stamp){sc=document.createElement('canvas');sc.width=W;sc.height=H;const x=sc.getContext('2d');x.drawImage(view,0,0);drawStamp(x,W,H)}
  const my=++job;dev.hidden=false;
- view.toBlob(b=>{if(my!==job)return;dev.hidden=true;if(!b){toast('Non sono riuscito a sviluppare la foto');return}
-  outBlob=b;if(outURL)URL.revokeObjectURL(outURL);outURL=URL.createObjectURL(b);out.src=outURL;out.hidden=false},'image/jpeg',.92);
+ sc.toBlob(b=>{if(my!==job)return;dev.hidden=true;if(!b){toast('Non sono riuscito a sviluppare la foto');return}
+  outBlob=b;if(outURL)URL.revokeObjectURL(outURL);outURL=URL.createObjectURL(b);out.src=outURL;out.hidden=false;syncStamp()},'image/jpeg',.92);
 }
 function setSource(c){
  src=c;gl.bindTexture(gl.TEXTURE_2D,texSrc);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
@@ -331,7 +371,7 @@ function loop(t){
  if(video.readyState>=2&&video.videoWidth){
   gl.bindTexture(gl.TEXTURE_2D,texLive);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,video);
   const g=geom(video.videoWidth,video.videoHeight);setRatio(g.r);const[W,H]=previewSize(g.r);
-  draw(texLive,g,W,H,facing==='user'?1:0,(t*.0007)%1);
+  draw(texLive,g,W,H,facing==='user'?1:0,(t*.0007)%1);syncStamp();
  }
  requestAnimationFrame(loop);
 }
@@ -349,7 +389,7 @@ function setMode(m){
  const flip=m==='live'&&canFlip;
  actT.textContent=flip?'Gira':'Salva';act.disabled=!(m==='result'||flip);
  act.setAttribute('aria-label',flip?'Cambia fotocamera':'Salva la foto');
- renderLens();
+ renderLens();syncStamp();
 }
 function renderStrip(){
  strip.innerHTML=FILMS.map(f=>`<button class="film" data-id="${f.id}" aria-pressed="${f.id===st.film}"><span class="box" style="--a:${f.a};--b:${f.b};--t:${f.t}">${f.year}</span><span class="fn">${f.fn}</span></button>`).join('');
@@ -363,7 +403,7 @@ function syncUI(){
  if(mode==='idle'){const port=innerHeight>innerWidth&&F.ratio!==1;setRatio(port?1/F.ratio:F.ratio)}
 }
 function pickFilm(id,scroll){
- st.film=id;keep();syncUI();
+ st.film=id;keep();syncUI();syncStamp();
  if(scroll){const b=strip.querySelector(`[data-id="${id}"]`);if(b)b.scrollIntoView({behavior:'smooth',inline:'nearest',block:'nearest'})}
  if(mode==='result')develop(true);
 }
