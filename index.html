@@ -61,6 +61,9 @@ h1{grid-column:1/-1;margin:4px 0 0;font:800 clamp(34px,9vw,46px)/1.02 'Big Shoul
 .dev{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:5px 12px;border-radius:99px;background:#000b;font-size:13px;white-space:nowrap}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .flash.on{animation:fl .45s ease-out}
+.lens{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;gap:4px;padding:4px;border-radius:99px;background:#000b;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.lens button{min-width:44px;height:36px;padding:0 10px;border-radius:99px;border:0;background:none;color:var(--ink);font:600 14px/1 Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;white-space:nowrap}
+.lens button[aria-pressed=true]{background:var(--film);color:#141311}
 @keyframes fl{from{opacity:.9}to{opacity:0}}
 </style>
 <main class="frame">
@@ -71,6 +74,7 @@ h1{grid-column:1/-1;margin:4px 0 0;font:800 clamp(34px,9vw,46px)/1.02 'Big Shoul
     <div class="flash" id="flash"></div>
     <div class="dev" id="dev" hidden>Sviluppo…</div>
   </div>
+  <div class="lens" id="lens" role="group" aria-label="Ottiche" hidden></div>
   <video id="video" class="vh" playsinline muted autoplay></video>
 </main>
 
@@ -165,13 +169,13 @@ const FILMS=[
   con:.15,bp:0,wp:.93,gam:.93,fade:.11,ts:[.035,-.01,.015],th:[.04,.03,-.05],vig:.35,v0:.35,v1:1.05,grain:.035,gs:1.3,soft:.45,glow:.12,gth:.7}
 ];
 const $=id=>document.getElementById(id);
-const view=$('view'),out=$('out'),empty=$('empty'),shot=$('shot'),strip=$('strip'),mix=$('mix'),mixv=$('mixv'),cropB=$('crop'),act=$('act'),actT=$('actT'),tip=$('tip'),dev=$('dev'),video=$('video');
+const lensEl=$('lens'),view=$('view'),out=$('out'),empty=$('empty'),shot=$('shot'),strip=$('strip'),mix=$('mix'),mixv=$('mixv'),cropB=$('crop'),act=$('act'),actT=$('actT'),tip=$('tip'),dev=$('dev'),video=$('video');
 let st={film:'koda',crop:true,mix:100};
 try{Object.assign(st,JSON.parse(localStorage.getItem('epoca')||'{}'))}catch(e){}
 if(!FILMS.some(f=>f.id===st.film))st.film='koda';
 const keep=()=>{try{localStorage.setItem('epoca',JSON.stringify(st))}catch(e){}};
 const film=()=>FILMS.find(f=>f.id===st.film);
-let mode='idle',stream=null,facing='environment',cams=0,src=null,outURL=null,outBlob=null,DL=null,job=0;
+let mode='idle',stream=null,facing='environment',canFlip=false,src=null,outURL=null,outBlob=null,DL=null,job=0;
 
 let tt;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),3200)}
 
@@ -277,16 +281,51 @@ async function loadFile(f){
 }
 
 /* ---------- Live viewfinder (works when the page is hosted on its own site) ---------- */
-async function startLive(){
+let lenses=[],zoomLv=[],curDev='',curZoom=1;
+const LK={uw:0,w:1,t:2,'?':3};
+async function startLive(dev){
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return false;
+ const size={width:{ideal:3840},height:{ideal:2160}};
  try{
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:3840},height:{ideal:2160}}});
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:dev?{deviceId:{exact:dev},...size}:{facingMode:{ideal:facing},...size}});
   video.srcObject=stream;await video.play().catch(()=>{});
-  try{cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').length}catch(e){cams=1}
-  setMode('live');requestAnimationFrame(loop);return true;
- }catch(e){stream=null;return false}
+  const tr=stream.getVideoTracks()[0],se=tr&&tr.getSettings?tr.getSettings():{};
+  curDev=se.deviceId||dev||'';curZoom=se.zoom||1;
+  await scanLenses();
+  setMode('live');requestAnimationFrame(loop);
+  if(!dev&&facing==='environment'&&st.lens){const m=lenses.find(l=>l.id===st.lens.id)||lenses.find(l=>l.label===st.lens.label);if(m&&m.id!==curDev)return startLive(m.id)}
+  return true;
+ }catch(e){if(dev){st.lens=null;keep();return startLive()}stream=null;return false}
 }
+async function scanLenses(){
+ let d=[];try{d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='videoinput'&&x.deviceId)}catch(e){}
+ const front=l=>/front|anterior|frontal|user|selfie|facing front/i.test(l),virt=l=>/dual|triple|doppia|tripla|duale/i.test(l);
+ const back=d.filter(x=>!front(x.label));
+ canFlip=d.some(x=>front(x.label))&&back.length>0||(d.length>1&&!d.some(x=>x.label));
+ let ph=back.filter(x=>!virt(x.label));if(!ph.length)ph=back;
+ lenses=ph.map(x=>({id:x.deviceId,label:x.label,k:/ultra|grandang/i.test(x.label)?'uw':/tele/i.test(x.label)?'t':/back camera|rear camera|fotocamera posteriore|posteriore$/i.test(x.label)?'w':'?'}));
+ lenses.sort((a,b)=>LK[a.k]-LK[b.k]);
+ let n=0;lenses.forEach(l=>l.name=l.k==='uw'?'0,5×':l.k==='w'?'1×':l.k==='t'?'Tele':'Ott. '+(++n));
+ zoomLv=[];
+ const tr=stream&&stream.getVideoTracks()[0],z=tr&&tr.getCapabilities?(tr.getCapabilities().zoom||null):null;
+ if(lenses.length<2&&z&&z.max>z.min){zoomLv=[...new Set([z.min<1?z.min:null,1,2,3,5].filter(v=>v!=null&&v>=z.min&&v<=z.max))];if(zoomLv.length<2)zoomLv=[]}
+ renderLens();
+}
+const fmtZ=z=>String(Math.round(z*10)/10).replace('.',',')+'×';
+function renderLens(){
+ let h='';
+ if(lenses.length>1)h=lenses.map((l,i)=>`<button data-i="${i}" aria-pressed="${l.id===curDev}" aria-label="Ottica ${l.name}">${l.name}</button>`).join('');
+ else if(zoomLv.length)h=zoomLv.map(z=>`<button data-zoom="${z}" aria-pressed="${Math.abs(z-curZoom)<.05}" aria-label="Zoom ${fmtZ(z)}">${fmtZ(z)}</button>`).join('');
+ lensEl.innerHTML=h;lensEl.hidden=!(mode==='live'&&facing!=='user'&&h);
+ if(mode==='live')tip.textContent=TIPS.live+(lensEl.hidden?'':' In basso scegli l’ottica.');
+}
+lensEl.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.i!=null){const l=lenses[+b.dataset.i];if(!l||l.id===curDev)return;st.lens={id:l.id,label:l.label};keep();if(!await startLive(l.id))toast('Questa ottica non è disponibile');else if(curDev!==l.id)toast('Questa ottica non è disponibile');return}
+ if(b.dataset.zoom){const z=+b.dataset.zoom,tr=stream&&stream.getVideoTracks()[0];
+  try{await tr.applyConstraints({advanced:[{zoom:z}]});curZoom=z;renderLens()}catch(err){toast('Zoom non disponibile')}}
+});
 function loop(t){
  if(mode!=='live')return;
  if(video.readyState>=2&&video.videoWidth){
@@ -303,13 +342,14 @@ function grab(){
 }
 
 /* ---------- UI ---------- */
-const TIPS={idle:'Il pulsante centrale apre la fotocamera del telefono.',live:'Inquadra e scatta: lo stile è già nel mirino.',result:'Cambia pellicola per risviluppare la stessa foto. Puoi anche tenere premuta la foto per salvarla.'};
+const TIPS={idle:'Il pulsante centrale apre la fotocamera del telefono: lì scegli anche l’ottica.',live:'Inquadra e scatta: lo stile è già nel mirino.',result:'Cambia pellicola per risviluppare la stessa foto. Puoi anche tenere premuta la foto per salvarla.'};
 function setMode(m){
  mode=m;empty.hidden=m!=='idle';tip.textContent=TIPS[m];
  if(m!=='result')out.hidden=true;
- const flip=m==='live'&&cams>1;
+ const flip=m==='live'&&canFlip;
  actT.textContent=flip?'Gira':'Salva';act.disabled=!(m==='result'||flip);
  act.setAttribute('aria-label',flip?'Cambia fotocamera':'Salva la foto');
+ renderLens();
 }
 function renderStrip(){
  strip.innerHTML=FILMS.map(f=>`<button class="film" data-id="${f.id}" aria-pressed="${f.id===st.film}"><span class="box" style="--a:${f.a};--b:${f.b};--t:${f.t}">${f.year}</span><span class="fn">${f.fn}</span></button>`).join('');
@@ -375,7 +415,7 @@ $('shutter').onclick=()=>{
 };
 act.onclick=async()=>{
  if(mode==='result')return save();
- if(mode==='live'&&cams>1){facing=facing==='user'?'environment':'user';if(!await startLive()){setMode('idle');toast('Non riesco a cambiare fotocamera')}}
+ if(mode==='live'&&canFlip){facing=facing==='user'?'environment':'user';if(!await startLive()){setMode('idle');toast('Non riesco a cambiare fotocamera')}}
 };
 addEventListener('resize',()=>{if(mode==='idle')syncUI()});
 
